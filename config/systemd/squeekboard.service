@@ -1,0 +1,15 @@
+# squeekboard as a user service (denial's built-in keyboard does not show
+# in terminal-type apps; see docs/progress-2026-12-23.md).
+# Install: ~/.config/systemd/user/squeekboard.service, then
+#   systemctl --user daemon-reload && systemctl --user enable --now squeekboard
+[Unit]
+Description=squeekboard on-screen keyboard
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/squeekboard
+Restart=on-failure
+
+[Install]
+WantedBy=graphical-session.target

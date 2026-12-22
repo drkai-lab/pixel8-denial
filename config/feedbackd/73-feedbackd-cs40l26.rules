@@ -1,0 +1,7 @@
+# feedbackd: tag the CS40L26A vibrator so feedbackd uses it.
+# The stock 72-feedbackd.rules has no cs40l26 entry.
+# Install: /etc/udev/rules.d/73-feedbackd-cs40l26.rules, then
+#   sudo udevadm control --reload && sudo udevadm trigger
+# The cs40l26.wmfw / cs40l26.bin firmware itself must be extracted from
+# your own device's vendor image into /usr/lib/firmware/ (not redistributed).
+ACTION=="add|change", SUBSYSTEM=="input", ATTRS{name}=="cs40l26_vibra", ENV{FEEDBACKD_TYPE}="vibra"

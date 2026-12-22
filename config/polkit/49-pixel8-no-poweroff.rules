@@ -1,0 +1,19 @@
+// Deny power-off requests from non-root users.
+//
+// On denial 0.6.14/0.7.6, switching to DesktopView silently changed the
+// power-button action from screen-off to power-off, and a short press shut
+// the phone down. logind itself was set to ignore the power key, but the
+// request deniald sent to logind went through. This rule closes that path.
+//
+// Side effect: shutdown from the UI is denied too. When you really want to
+// power off, delete this file or run: sudo systemctl poweroff
+//
+// Install: /etc/polkit-1/rules.d/49-pixel8-no-poweroff.rules
+polkit.addRule(function(action, subject) {
+    if ((action.id == "org.freedesktop.login1.power-off" ||
+         action.id == "org.freedesktop.login1.power-off-multiple-sessions" ||
+         action.id == "org.freedesktop.login1.power-off-ignore-inhibit") &&
+        subject.user != "root") {
+        return polkit.Result.NO;
+    }
+});

@@ -1,0 +1,21 @@
+# Power tuning applied on the test phone (2026-12-22).
+# Install: /etc/systemd/system/pixel8-power-tune.service, then
+#   sudo systemctl daemon-reload && sudo systemctl enable --now pixel8-power-tune
+# CPU caps: little 1704->1425 MHz, mid 1945->1572 MHz, big 2294->1885 MHz.
+# Check which cpuN belong to which cluster on your kernel
+# (cpufreq/scaling_available_frequencies) and adjust the ranges.
+[Unit]
+Description=Pixel 8 power tuning (ASPM, CPU caps, writeback)
+After=multi-user.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c 'echo powersupersave > /sys/module/pcie_aspm/parameters/policy || true'
+ExecStart=/bin/sh -c 'for c in 0 1 2 3; do echo 1425000 > /sys/devices/system/cpu/cpu$c/cpufreq/scaling_max_freq || true; done'
+ExecStart=/bin/sh -c 'for c in 4 5 6; do echo 1572000 > /sys/devices/system/cpu/cpu$c/cpufreq/scaling_max_freq || true; done'
+ExecStart=/bin/sh -c 'echo 1885000 > /sys/devices/system/cpu/cpu7/cpufreq/scaling_max_freq || true'
+ExecStart=/bin/sh -c 'echo 1500 > /proc/sys/vm/dirty_writeback_centisecs || true'
+
+[Install]
+WantedBy=multi-user.target

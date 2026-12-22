@@ -1,0 +1,12 @@
+#!/bin/sh
+# Toggle squeekboard visibility via its D-Bus interface.
+# Used from a SekaiPop dock button so the keyboard can be shown in apps
+# where it does not auto-show (e.g. kitty).
+# Install: ~/.local/bin/osk-toggle (chmod +x)
+set -eu
+cur=$(busctl --user get-property sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 Visible | awk '{print $2}')
+if [ "$cur" = "true" ]; then
+    busctl --user call sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 SetVisible b false
+else
+    busctl --user call sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 SetVisible b true
+fi

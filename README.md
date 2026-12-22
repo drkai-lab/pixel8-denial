@@ -15,13 +15,15 @@ Tested on one SIM-free Pixel 8 with Denial Mobile installed on **slot b** and Gr
 - **Audio**: the \`zuma\` AoC driver starts the audio DSP (\`Services : 94\`), and PipeWire + ALSA UCM + WirePlumber use the AoC sound card \`google,shiba-aoc-snd-card\`. With the CS35L41 speaker-protection DSP firmware extracted from the phone's own \`vendor_a\`, DSP1 started on both amplifiers (\`spi1.0\` and \`spi1.1\`) during a short, low-volume PipeWire test playback, and the earlier DSP firmware errors were gone.
 - **Radios and input**: Wi-Fi, Bluetooth and the touchscreen work.
 - **Dual-slot safety**: GrapheneOS on slot a was left untouched and remains the way back.
+- **Daily-driver adjustments (2026-12-22 to 23)**: SekaiPop shell adapted to the 540x1200 logical size, squeekboard on-screen keyboard with a dock toggle, power tuning (180 s screen-off, brightness and CPU caps), denial upgraded to 0.7.6, a polkit rule stopping DesktopView's power button from shutting the phone down, keyboard haptics via the CS40L26A vibrator, Wi-Fi/IP location via geoclue, and a repaired voice-call audio path. Details and config examples: [docs/progress-2026-12-23.md](docs/progress-2026-12-23.md).
+- **Modem**: with backups taken first, the upstream `modem-s4-cpif` device-tree overlay was applied inside `vendor_kernel_boot_b` (slot a untouched) and the modem reached **CP ONLINE** with NV provisioning verified. No SIM was inserted, so registration, data and calls are not verified yet.
 
 ## Known limitations
 
-- **No mobile network**: SIM / eSIM / calls / VoLTE do not work because the \`zuma\` modem is not supported.
-- **Proprietary firmware is not included**: \`aoc.bin\` (AoC), the CS35L41 speaker firmware (\`cs35l41-*.wmfw\` / \`.bin\`), and the Wi-Fi/Bluetooth firmware are Google/vendor files and are not in this repository or in the releases. Extract them yourself from your own device (see below).
-- Listening test of the speakers, and some desktop adjustments (for example on-screen keyboard and app window sizing in landscape), are still in progress.
-- Calls, SMS, GNSS, sensors, camera and suspend are not supported.
+- **Mobile network not verified yet**: the modem boots to CP ONLINE, but SIM registration, data, SMS, calls and VoLTE have not been tested (no SIM inserted; Japanese carrier IMS behaviour unknown, SIM PIN must be off, emergency calls unsupported). The modem also does not auto-start on boot yet.
+- **Proprietary firmware is not included**: AoC, CS35L41 speaker, CS40L26A haptics and Wi-Fi/Bluetooth firmware are Google/vendor files and are not in this repository or in the releases. Extract them yourself from your own device (see below).
+- Speaker listening test passed. Some adjustments are still in progress: whether input fields stay visible above the keyboard on denial 0.7.6, DesktopView returning to Mobile view showing a white screen, and long standby drain measurement.
+- Satellite GNSS, camera and rotation (accelerometer not visible to the OS) are not supported yet; camera and GNSS device-tree work is in progress. Suspend is not usable: s2idle resumes but breaks Wi-Fi and the display, so it stays disabled.
 - Slot retries: see "Slot retries" below.
 
 ## Kernel source
