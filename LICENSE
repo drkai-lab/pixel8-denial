@@ -1,0 +1,23 @@
+pixel8-denial
+
+Scripts and documentation newly created in this repository
+(flash.sh, flash.ps1, scripts/, README.md, README.ja.md,
+README.zh-CN.md, README.zh-TW.md, docs/)
+Copyright (C) 2026 Kai (UltraAI)
+
+SPDX-License-Identifier: GPL-3.0-or-later
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE. See licenses/GPL-3.0.txt for the full license text.
+
+patches/kernel/ are Linux kernel patches (GPL-2.0-only, as the kernel;
+see the SPDX identifiers and Signed-off-by lines in each patch).
+patches/omamobile-shiba-local.patch is a diff against device/shiba/device.conf (PR #1333) of Omamobile (MIT).
+config/ contains configuration examples from Omamobile (MIT; see the
+SPDX-License-Identifier header in each file).
+For the licenses and sources of third-party software contained in the release images, see SOURCES.md.

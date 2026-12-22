@@ -1,0 +1,33 @@
+From e8ac4656e169c8a0885dadf6fc91dd9f80fd4e74 Mon Sep 17 00:00:00 2001
+From: Lef <me@lefteros.com>
+Date: Thu, 19 Nov 2026 09:33:23 +0200
+Subject: [PATCH 07/17] soc: google: gsa: Add Tensor G3 (zuma)
+
+Match google,zuma-gsa. The Pixel 8 Pro's GSA answers the same mailbox
+and Trusty hwmgr commands as gs201's, and a zuma node describes the
+GSA's S2MPU as a gs201 one does, so the driver turns its checks off
+while the GSA reads an image, as on gs201.
+
+Booted on a Pixel 8 Pro with this series (tested tree 12ca2feedf92):
+the GSA probes with its mailbox, S2MPU and Trusty, loads the AoC
+image, and the AoC firmware starts. Not tested: suspend and a
+watchdog restart.
+
+Signed-off-by: Lef <me@lefteros.com>
+(cherry picked from commit be0ee7453290922e912729ed60e68bfb536074e5)
+---
+ drivers/soc/google/gsa.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/drivers/soc/google/gsa.c b/drivers/soc/google/gsa.c
+index b491645d6..a9a56cc07 100644
+--- a/drivers/soc/google/gsa.c
++++ b/drivers/soc/google/gsa.c
+@@ -857,6 +857,7 @@ static void gsa_remove(struct platform_device *pdev)
+ 
+ static const struct of_device_id gsa_of_match[] = {
+ 	{ .compatible = "google,gs201-gsa" },
++	{ .compatible = "google,zuma-gsa" },
+ 	{ .compatible = "google,zumapro-gsa" },
+ 	{ }
+ };

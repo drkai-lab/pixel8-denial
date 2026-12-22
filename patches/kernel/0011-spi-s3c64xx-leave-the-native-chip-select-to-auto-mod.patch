@@ -1,0 +1,84 @@
+From 327b207ffb8f5b429930fbfae571ae6840667dca Mon Sep 17 00:00:00 2001
+From: Lef <me@lefteros.com>
+Date: Sat, 7 Nov 2026 15:55:05 +0200
+Subject: [PATCH 11/17] spi: s3c64xx: leave the native chip select to auto mode
+ for GPIO CS devices
+
+On Tensor G3 (zuma, manual_native_cs) the driver calls its own
+s3c64xx_spi_set_cs() at the start of every transfer, also for a device
+on a GPIO chip select, and that path asserted the native nSS pad
+(CS_REG = 0). On the Pixel 8 Pro the two CS35L41 amplifiers share one
+controller: one is on the native CS0, the other on a GPIO chip select.
+The native pad was selected at the same time as the GPIO one, so both
+drove MISO and the second amplifier read back zeros after its first
+read.
+
+For a device on a GPIO chip select put the controller's CS register in
+auto mode with the signal inactive, and keep the manual handling for
+devices on the native line. This is what the stock kernel's
+chip-select-mode 2 is meant to do. The stock sources, from Google's
+repositories on android.googlesource.com:
+
+- kernel/devices/google/shusky at f82afd4d81d7
+  (android-gs-shusky-5.15-android15-qpr1),
+  dts/google/zuma-shusky-audio.dtsi: spi_19 has
+  cs-gpios = <0 &gpn1 0 GPIO_ACTIVE_LOW> (lines 164-165). The
+  amplifier on the native CS0 has a controller-data block with
+  samsung,spi-chip-select-mode = <0>, manual (lines 200-204), the one
+  on gpn1-0 has <2>, AUTO_CS_MODE_FORCE_QUIESCE (lines 241-245).
+- kernel/google-modules/soc/gs at 30a388f76a31
+  (android-gs-shusky-5.15-android15-qpr1),
+  include/linux/platform_data/spi-s3c64xx-gs.h lines 38-40: the three
+  chip select modes.
+- Same tree, drivers/spi/spi-s3c64xx.c, enable_cs() (lines 638-677):
+  for modes 1 and 2 it ORs SLAVE_AUTO | SLAVE_NSC_CNT_2 into the CS
+  register, which a previous disable_cs() leaves at SIG_INACT, so the
+  register ends up AUTO | NSC_CNT_2 | SIG_INACT, the value this patch
+  writes. disable_cs() (lines 756-773) writes the inactive level
+  (SIG_INACT without SPI_CS_HIGH) for every mode except 1, so after a
+  mode 2 message stock goes back to manual mode with the signal
+  inactive.
+
+That last point is a difference: this patch leaves auto mode set after
+a GPIO chip select message, until the next message to the native chip
+select, which writes CS_REG itself through s3c64xx_spi_set_native_cs().
+
+The new code is only reached with manual_native_cs set, which only the
+zuma and zumapro port configs have: the new branch in
+s3c64xx_spi_set_cs() tests the flag. gs101 and the other configs are not
+touched. The driver calls s3c64xx_spi_set_cs() itself, so this is the
+only place that has to change. s3c64xx_spi_set_native_cs() is not
+touched: the SPI core only calls a controller's set_cs for a GPIO chip
+select when the controller sets SPI_CONTROLLER_GPIO_SS, and this driver
+does not.
+
+Tested on a Pixel 8 Pro. Not tested on a Pixel 7 Pro.
+
+Signed-off-by: Lef <me@lefteros.com>
+(cherry picked from commit 52099b56d07418c0136cc7d23e5aca27a2e03619)
+---
+ drivers/spi/spi-s3c64xx.c | 11 +++++++++++
+ 1 file changed, 11 insertions(+)
+
+diff --git a/drivers/spi/spi-s3c64xx.c b/drivers/spi/spi-s3c64xx.c
+index 34c726801..91af9072f 100644
+--- a/drivers/spi/spi-s3c64xx.c
++++ b/drivers/spi/spi-s3c64xx.c
+@@ -368,6 +368,17 @@ static void s3c64xx_spi_set_cs(struct spi_device *spi, bool enable)
+ 	if (sdd->cntrlr_info->no_cs)
+ 		return;
+ 
++	/*
++	 * A device on a GPIO chip select leaves the native nSS to the controller's
++	 * auto mode (chip-select-mode 2 on the stock kernel), so it does not drive
++	 * the pad another device shares.
++	 */
++	if (sdd->port_conf->manual_native_cs && spi_is_csgpiod(spi)) {
++		writel(S3C64XX_SPI_CS_AUTO | S3C64XX_SPI_CS_NSC_CNT_2 | S3C64XX_SPI_CS_SIG_INACT,
++		       sdd->regs + S3C64XX_SPI_CS_REG);
++		return;
++	}
++
+ 	if (sdd->port_conf->manual_native_cs && !spi_is_csgpiod(spi)) {
+ 		bool high = true;
+ 

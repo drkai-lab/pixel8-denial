@@ -1,0 +1,82 @@
+From ac2c1db2a7b4076a51f386ff4f7a4515d7fa748d Mon Sep 17 00:00:00 2001
+From: Lef <me@lefteros.com>
+Date: Thu, 26 Nov 2026 21:20:19 +0200
+Subject: [PATCH 15/17] soc: google: aoc: zuma switches its sensor supplies in
+ order
+
+Use the ordered sensor supplies on zuma as on zumapro: 1.8 V before
+3.3 V at probe, from sensor-1v8-supply and sensor-3v3-supply, instead
+of the vendor sensor_power_list path. A supply that is not there yet
+now defers the probe, where the list path dropped it and ran with the
+rails off. The list path is no longer used on zuma.
+
+zuma reloads its firmware on a watchdog restart, so keep the old
+behaviour there: the restart still power-cycles the rails, and
+sensor_power_enable still works after the firmware is up. Only
+zumapro, whose firmware manages its MMU and is never reloaded, keeps
+the rails on and refuses the toggle once the firmware is submitted.
+
+Tested on a Pixel 8 Pro with the husky DT from this series: the AoC
+switched both rails on at probe (1.8 and 3.3 V, one user each), came
+up with its 94 services, Google's sensor registry loaded, and the
+accelerometer, light, proximity and compass read through userspace.
+The full list (47 sensors) was taken earlier with the same two rails
+given through an overlay and the list path. In the tested build
+(12ca2feedf92) the code still refused the toggle on zuma too; the zuma
+restart and sysfs toggle paths as they are here were not booted, and a
+watchdog restart was not tested.
+
+Signed-off-by: Lef <me@lefteros.com>
+(cherry picked from commit 0b874fcf857e53487996def5aa75f05fb46cadf3)
+---
+ drivers/soc/google/aoc/aoc.c              | 11 ++++++++---
+ drivers/soc/google/aoc/aoc_sensor_power.c |  2 +-
+ 2 files changed, 9 insertions(+), 4 deletions(-)
+
+diff --git a/drivers/soc/google/aoc/aoc.c b/drivers/soc/google/aoc/aoc.c
+index 69dee21d3..477b372c2 100644
+--- a/drivers/soc/google/aoc/aoc.c
++++ b/drivers/soc/google/aoc/aoc.c
+@@ -1186,8 +1186,11 @@ static ssize_t sensor_power_enable_store(struct device *dev,
+ 
+ 		if (ret)
+ 			return ret;
+-		/* Once the firmware is submitted, only a reboot cycles the rails */
+-		if (prvdata->firmware_submitted)
++		/*
++		 * Where the firmware manages the MMU (zumapro) it is never
++		 * reloaded, so once it is submitted only a reboot cycles the rails.
++		 */
++		if (prvdata->soc->firmware_managed_mmu && prvdata->firmware_submitted)
+ 			return -EBUSY;
+ 		ret = aoc_sensor_power_set(&prvdata->sensor_power, !!val);
+ 		return ret ? ret : count;
+@@ -1251,6 +1254,7 @@ static const struct aoc_soc_data gs201_aoc_data = {
+  * reads the chip id as on gs201, and sets its SSMT to bypass.
+  */
+ static const struct aoc_soc_data zuma_aoc_data = {
++	.ordered_sensor_supplies = true,
+ 	.merge_subrevision_into_type = true,
+ 	.configure_ssmt = true,
+ 	.chipid_main_reg = 0x10,
+@@ -1698,7 +1702,8 @@ void reset_sensor_power(struct aoc_prvdata *prvdata, bool is_init)
+ 	if (prvdata->soc->ordered_sensor_supplies) {
+ 		int ret;
+ 
+-		if (prvdata->firmware_submitted) {
++		/* zuma reloads its firmware on a restart and cycles the rails */
++		if (prvdata->soc->firmware_managed_mmu && prvdata->firmware_submitted) {
+ 			dev_err(prvdata->dev, "sensor rails stay on while the firmware runs\n");
+ 			return;
+ 		}
+diff --git a/drivers/soc/google/aoc/aoc_sensor_power.c b/drivers/soc/google/aoc/aoc_sensor_power.c
+index 02726dc53..e4c338106 100644
+--- a/drivers/soc/google/aoc/aoc_sensor_power.c
++++ b/drivers/soc/google/aoc/aoc_sensor_power.c
+@@ -1,5 +1,5 @@
+ // SPDX-License-Identifier: GPL-2.0-only
+-/* Ordered ownership of the sensor supplies used by the Zumapro AoC. */
++/* Ordered ownership of the sensor supplies used by the zuma and zumapro AoC. */
+ 
+ #include <linux/bitops.h>
+ #include <linux/device.h>

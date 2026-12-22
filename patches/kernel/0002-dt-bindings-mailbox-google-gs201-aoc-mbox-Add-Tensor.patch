@@ -1,0 +1,28 @@
+From 76b82420286e3a4a63714822283b3a26f1b8c19a Mon Sep 17 00:00:00 2001
+From: Lef <me@lefteros.com>
+Date: Thu, 19 Nov 2026 09:32:15 +0200
+Subject: [PATCH 02/17] dt-bindings: mailbox: google,gs201-aoc-mbox: Add Tensor
+ G3 (zuma)
+
+The three AoC mailboxes of the Pixel 8 Pro (Tensor G3, zuma) have
+gs201's registers: 16 doorbell channels each way, eight shared
+registers and one interrupt to the AP.
+
+Signed-off-by: Lef <me@lefteros.com>
+(cherry picked from commit 75a37de278dc5671342b28ae1fb58631cff8c401)
+---
+ .../devicetree/bindings/mailbox/google,gs201-aoc-mbox.yaml       | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/Documentation/devicetree/bindings/mailbox/google,gs201-aoc-mbox.yaml b/Documentation/devicetree/bindings/mailbox/google,gs201-aoc-mbox.yaml
+index 838c338dd..71b003b89 100644
+--- a/Documentation/devicetree/bindings/mailbox/google,gs201-aoc-mbox.yaml
++++ b/Documentation/devicetree/bindings/mailbox/google,gs201-aoc-mbox.yaml
+@@ -19,6 +19,7 @@ properties:
+   compatible:
+     enum:
+       - google,gs201-aoc-mbox
++      - google,zuma-aoc-mbox
+       - google,zumapro-aoc-mbox
+ 
+   reg:

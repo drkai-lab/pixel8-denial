@@ -1,0 +1,12 @@
+diff --git a/device/shiba/device.conf b/device/shiba/device.conf
+index 9067cccb..6b662bc2 100644
+--- a/device/shiba/device.conf
++++ b/device/shiba/device.conf
+@@ -59,3 +59,7 @@ PANEL_SIZE=1080x2400
+ # --- Radio backup ---
+ NV_PARTS="efs efs_backup modem_userdata persist modem_a modem_b"
+ NV_BACKUP_EXTRA="devinfo trusty_persist trusty_userdata"
++
++# --- pixel8-denial local activation (NOT upstream) ---
++# Stay in the initramfs shell instead of rebooting toward the other slot (#125-type fallback)
++INITRAMFS_USB_RECOVERY=no

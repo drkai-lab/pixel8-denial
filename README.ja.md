@@ -1,0 +1,122 @@
+[English](README.md) | [日本語](README.ja.md) | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md)
+
+# Pixel 8 (shiba) で Denial Mobile を動かす — Omamobile ベース
+
+**状態: 実機（Pixel 8、slot b）で起動・動作を確認済み。ただし既知の制限あり。**
+このリポジトリには、Google Pixel 8（\`shiba\`、Tensor G3 \`zuma\`）で Denial Mobile（Arch Linux ARM）を動かすためのスクリプト、カーネルパッチ、設定例と、実機で確認できた内容の記録を置いています。shiba の DTB と端末定義は、上流でまだマージされていない PR（Omamobile #1333 / linux-omamobile #389）を commit 固定で使っています。zuma の AoC 音声対応は linux-omamobile PR #313 由来です。
+
+## 実機で確認済みの内容
+
+SIM フリーの Pixel 8 1 台で、**slot b** に Denial Mobile を入れ、**slot a** に GrapheneOS を残した状態で確認しました。
+
+- **起動**: slot b で Denial Mobile（Arch Linux ARM）が **EROFS** のルートファイルシステムから起動します。
+- **画面**: Shoreline パネル向けのネイティブ \`gs-decon\` DRM ドライバで **1080×2400 @ 60 Hz**（DRMカード番号は起動ごとに変わります）、GPU は \`panthor\`（\`renderD128\`）。以前の simpledrm 経由を置き換えるものです。
+- **画面起動の修正**: \`gs-decon\` はコネクタをプローブするまで \`DSI-1\` を "unknown" のままにします。ドロップイン [\`config/denial.service.d/10-probe-dsi.conf\`](config/denial.service.d/10-probe-dsi.conf) が \`deniald\` の起動前に \`modetest -M gs-decon -c\` を実行するため、\`deniald\` は \`gs-decon\` のカードと \`renderD128\`（\`panthor\`）を選びます。この変更後、2026-12-22 09:20（JST）以降の \`deniald\` のクラッシュは 0 回で、同日の再起動でも初回起動でUIが上がり、失敗ユニットはありませんでした。
+- **音声**: \`zuma\` の AoC ドライバが音声 DSP を起動し（\`Services : 94\`）、PipeWire + ALSA UCM + WirePlumber が AoC サウンドカード \`google,shiba-aoc-snd-card\` を使います。端末自身の \`vendor_a\` から取り出した CS35L41 スピーカー保護 DSP ファームウェアを入れると、小さい音量の短い PipeWire テスト再生中に両方のアンプ（\`spi1.0\`・\`spi1.1\`）で DSP1 が起動し、以前の DSP ファームウェアエラーは出なくなりました。
+- **無線と入力**: Wi-Fi、Bluetooth、タッチスクリーンが動作します。
+- **デュアルスロットの安全運用**: slot a の GrapheneOS には手を加えておらず、戻り先として残っています。
+
+## 既知の制限
+
+- **モバイル通信は不可**: \`zuma\` のモデムが未対応のため、SIM / eSIM / 通話 / VoLTE は使えません。
+- **プロプライエタリなファームウェアは同梱していません**: \`aoc.bin\`（AoC）、CS35L41 スピーカーファームウェア（\`cs35l41-*.wmfw\` / \`.bin\`）、Wi-Fi/Bluetooth ファームウェアは Google/ベンダーのファイルで、このリポジトリにもリリースにも含めていません。自分の端末から各自で取り出してください（下記参照）。
+- スピーカーの実聴テストと、一部のデスクトップ調整（オンスクリーンキーボードや横画面でのアプリのウィンドウサイズなど）は継続中です。
+- 通話、SMS、GNSS、センサー、カメラ、サスペンドは未対応です。
+- スロットの再試行回数については下記「スロットの再試行」を参照してください。
+
+## カーネルソース
+
+| リポジトリ | ブランチ | 内容 |
+|---|---|---|
+| [drkai-lab/linux-omamobile](https://github.com/drkai-lab/linux-omamobile/tree/pixel8-shiba-decon-aoc) | \`pixel8-shiba-decon-aoc\` | \`pixel8-erofs\`（\`d642e3b00\`）+ PR #313 から移植した zuma AoC コア 15 commit + gs-decon の Shoreline 1080×2400 モード + zuma の再生 prefill 修正。先頭は \`df00588a3\`。 |
+| [drkai-lab/linux-omamobile](https://github.com/drkai-lab/linux-omamobile/tree/pixel8-erofs) | \`pixel8-erofs\` | カーネル \`00860bded\` + EROFS 設定断片。 |
+| [drkai-lab/omamobile](https://github.com/drkai-lab/omamobile/tree/pixel8-shiba) | \`pixel8-shiba\` | shiba 用デバイスファイルのローカルビルドブランチ。 |
+
+このリポジトリのカーネルパッチ（\`patches/kernel/\`）は、上記 17 commit を \`git format-patch\` にしたものです。リリースには gs-decon パッチと AoC のまとめパッチも入っています。
+
+## リリース
+
+| リリース | 内容 |
+|---|---|
+| v0.2.0 | カーネル更新: \`boot-decon-aoc.img\`（カーネル \`7.3.0-rc6-omamobile-erofs-decon-aoc+\`）、対応するモジュール、カーネル設定、カーネルパッチ、モジュール導入スクリプト、\`SHA256SUMS\`。 |
+| v0.1.0-untested | 基本の書き込みセット: \`boot.img\`、\`init_boot.img\`、\`vendor_boot.img\`、\`vendor_kernel_boot.img\`、\`dtbo.img\`、\`userdata.img.zst\`、\`SHA256SUMS\`。 |
+
+リリースイメージは**まだ公開していません**。基本イメージはテスト機向けに作ったもので、端末固有のファームウェアや認証情報を含むため非公開のままにします。再現可能な公開イメージは今後の課題です。上の表は実機で検証した内容の記録です。
+
+## 安全な導入手順
+
+書き込むのは **slot b だけ**にしてください。**slot a** の GrapheneOS は戻り先として残します。
+
+- 非純正イメージが入っている状態で \`fastboot flashing lock\` を**絶対に実行しない**でください。起動しなくなり、再度アンロックできなくなるおそれがあります。
+- \`fastboot -w\`（userdata を消去）を**絶対に実行しない**でください。
+- slot a（\`boot_a\`、\`init_boot_a\`、\`vendor_boot_a\`、\`dtbo_a\`、slot a の bootloader/radio）には**絶対に書き込まない**でください。
+- バックアップなしで \`devinfo\` を書き換えないでください。
+- ブートローダーのアンロックは端末を消去します。先にバックアップしてください。
+
+### 1. 基本の導入（v0.1.0-untested）
+
+[docs/README-v0.1-base-install.ja.md](docs/README-v0.1-base-install.ja.md)（以前の README。英語版は [docs/README-v0.1-base-install.md](docs/README-v0.1-base-install.md)）の基本手順に従い、v0.1.0-untested のアセットをダウンロードして \`SHA256SUMS\` で検証し、\`flash.sh\` / \`flash.ps1\` を使います。これらのスクリプトは動いていない方のスロットに書き込みます。検証した端末ではそれが slot b でした。YES を入力する前にスクリプトが選んだスロットを確認し、slot b の場合だけ続行してください。
+
+\`\`\`sh
+# （リリースイメージは未公開。上記参照）
+zstd -d userdata.img.zst -o userdata.img
+sha256sum -c SHA256SUMS
+\`\`\`
+
+対象スロットの bootloader と radio は公式の GrapheneOS インストール zip から取り出すもので、ここでは再配布していません（SOURCES.md 参照）。
+
+### 2. カーネル更新（v0.2.0）
+
+\`\`\`sh
+# （リリースイメージは未公開。上記参照）
+sha256sum -c SHA256SUMS
+\`\`\`
+
+先に端末上でモジュールを入れます（追加のみ。古いモジュールのディレクトリは残ります）。
+
+\`\`\`sh
+sudo bash install-aoc-modules.sh modules-7.3.0-rc6-omamobile-erofs-decon-aoc+.tar.zst
+\`\`\`
+
+戻せるように現在の \`boot_b\` を保存しておき、fastboot で slot b だけに書き込みます。
+
+\`\`\`
+fastboot getvar current-slot
+fastboot flash boot_b boot-decon-aoc.img
+fastboot --set-active=b
+fastboot reboot
+\`\`\`
+
+### 3. 自分の端末からファームウェアを取り出す
+
+端末自身の \`vendor_a\` を**読み取り専用**でマウントし、必要なファイルをコピーします。以下は概略です（パーティションの位置は端末ごとに異なるので、\`lpdump\` や \`lsblk\` で確認してください）。
+
+\`\`\`sh
+sudo mount -o ro /dev/disk/by-partlabel/vendor_a /mnt/vendor_a
+sudo install -d /usr/lib/firmware/updates/cirrus
+sudo cp -a /mnt/vendor_a/firmware/*cs35l41* /usr/lib/firmware/updates/cirrus/
+sudo umount /mnt/vendor_a
+\`\`\`
+
+AoC ファームウェア \`aoc.bin\` も同様に自分の vendor イメージから取り出します。Wi-Fi/Bluetooth ファームウェアは、Omamobile の \`tools/extract-vendor-firmware\` で自分の factory image から取り出すこともできます。これらのファイルはどこにもアップロードしないでください。
+
+### 4. 画面起動用ドロップイン
+
+\`\`\`sh
+sudo install -D -m644 config/denial.service.d/10-probe-dsi.conf /etc/systemd/system/denial.service.d/10-probe-dsi.conf
+sudo systemctl daemon-reload
+\`\`\`
+
+shiba の AoC カード用の UCM と WirePlumber の設定例は \`config/audio/\` にあります（Omamobile 由来、MIT）。
+
+## スロットの再試行
+
+「起動成功」の印が付かないスロットは、起動のたびに再試行回数が 1 減り、 もう一方のスロットに戻ります。このリスクと対策は、このリポジトリの以前の説明に書かれています。ときどき \`fastboot getvar slot-retry-count:b\` を確認してください。
+
+## GrapheneOS に戻す
+
+fastboot で \`fastboot --set-active=a\`、続いて \`fastboot reboot\`。スロットを切り替えると userdata は消去されます。
+
+## ライセンス
+
+Copyright (C) 2026 Kai (UltraAI)。[LICENSE](LICENSE) と [SOURCES.md](SOURCES.md) を参照してください。カーネルのコードは GPL-2.0、Omamobile の音声設定ファイルは MIT です。

@@ -1,0 +1,28 @@
+From 53907af93eed3753be3bafa4e93dea5d06f87881 Mon Sep 17 00:00:00 2001
+From: Lef <me@lefteros.com>
+Date: Thu, 19 Nov 2026 09:32:14 +0200
+Subject: [PATCH 01/17] dt-bindings: soc: google: gs201-gsa: Add Tensor G3
+ (zuma)
+
+The Pixel 8 Pro's GSA (Tensor G3, zuma) has gs201's mailbox and its own
+S2MPU, which the driver turns off while the GSA reads an image, as on
+gs201. A zuma node describes both ranges, like a gs201 one.
+
+Signed-off-by: Lef <me@lefteros.com>
+(cherry picked from commit 933d8ef822598452a7d2e4a21c56495d4a607743)
+---
+ .../devicetree/bindings/soc/google/google,gs201-gsa.yaml         | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/Documentation/devicetree/bindings/soc/google/google,gs201-gsa.yaml b/Documentation/devicetree/bindings/soc/google/google,gs201-gsa.yaml
+index e2e273224..eaf4bc89e 100644
+--- a/Documentation/devicetree/bindings/soc/google/google,gs201-gsa.yaml
++++ b/Documentation/devicetree/bindings/soc/google/google,gs201-gsa.yaml
+@@ -19,6 +19,7 @@ properties:
+   compatible:
+     enum:
+       - google,gs201-gsa
++      - google,zuma-gsa
+       - google,zumapro-gsa
+ 
+   reg:

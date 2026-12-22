@@ -1,0 +1,4 @@
+linux-omamobile#389 carsaka/linux-omamobile zuma-shiba-board-file c7e4b76d82f195c6e57fd1767a4fa4c4684596a9 base=omamobile@aadbf53d543eb0be2627c8b4728f4414557800f7 state=open merged=false
+omamobile#1333 carsaka/omamobile shiba-device-port b368b58b0435952de9b1122338b0ad34056fb660 base=main@cbd411b37724dd2cb7f6c12674baa1451c2bb8f4 state=open merged=false
+omamobile#1342 carsaka/omamobile shiba-audio-profile 27a0ebcfa4f8f1c428e0d4d6d768ae13ea90aca6 base=main@cbd411b37724dd2cb7f6c12674baa1451c2bb8f4 state=open merged=false
+omamobile#1343 carsaka/omamobile gnss-location-default 36a4bd717a0410a5ddbda78f219c0d10f89cd2cf base=main@cbd411b37724dd2cb7f6c12674baa1451c2bb8f4 state=open merged=false

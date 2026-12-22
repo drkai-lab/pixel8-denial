@@ -1,0 +1,37 @@
+From 111c32ae9a86a08d77780e590e1faf6080497815 Mon Sep 17 00:00:00 2001
+From: Lef <me@lefteros.com>
+Date: Thu, 26 Nov 2026 21:20:19 +0200
+Subject: [PATCH 13/17] dt-bindings: soc: google: gs201-aoc: zuma takes the
+ sensor supplies
+
+The Pixel 8 Pro's sensors (IMU, light and proximity, magnetometers,
+barometer) sit behind the AoC on two rails of the sub PMIC, LDO7S at
+1.8 V and LDO5S at 3.3 V, as on zumapro. Require sensor-1v8-supply and
+sensor-3v3-supply for google,zuma-aoc instead of forbidding them.
+
+Signed-off-by: Lef <me@lefteros.com>
+(cherry picked from commit 806dfeaaf0e7dbbcddaea462d5e14f3a6d4e6a9d)
+---
+ .../devicetree/bindings/soc/google/google,gs201-aoc.yaml      | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/Documentation/devicetree/bindings/soc/google/google,gs201-aoc.yaml b/Documentation/devicetree/bindings/soc/google/google,gs201-aoc.yaml
+index 863caf9b9..b52320108 100644
+--- a/Documentation/devicetree/bindings/soc/google/google,gs201-aoc.yaml
++++ b/Documentation/devicetree/bindings/soc/google/google,gs201-aoc.yaml
+@@ -145,13 +145,13 @@ allOf:
+         mboxes:
+           minItems: 48
+         clocks: false
+-        sensor-1v8-supply: false
+-        sensor-3v3-supply: false
+       required:
+         - google,sysmmu
+         - interrupts
+         - interrupt-names
+         - mboxes
++        - sensor-1v8-supply
++        - sensor-3v3-supply
+   - if:
+       properties:
+         compatible:

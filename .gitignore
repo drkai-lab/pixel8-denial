@@ -1,0 +1,13 @@
+# Never commit device images, proprietary firmware, or credentials.
+*.img
+*.img.zst
+*.tar.zst
+firmware/
+*.bin
+*.wmfw
+aoc.bin
+cs35l41-*
+id_ed25519*
+*.key
+*.pem
+.env

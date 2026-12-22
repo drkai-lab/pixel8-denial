@@ -1,0 +1,59 @@
+From 923fd64d8e20de11218d4659cbe441f4c28fdf3d Mon Sep 17 00:00:00 2001
+From: Lef <me@lefteros.com>
+Date: Thu, 19 Nov 2026 09:33:23 +0200
+Subject: [PATCH 08/17] soc: google: aoc: mailbox-wc: Add Tensor G3 (zuma)
+
+Match google,zuma-aoc-mbox.
+
+Google's zuma-aoc.dtsi gives all three mailboxes
+wc-mbox-non-wake-channels = <0xF000>: channels 12 to 15 do not wake the
+AP from suspend. Carry that mask as the compatible's match data instead
+of a device tree property, so the binding needs no new property; the
+property, where a device tree has it, still replaces the mask. gs201 and
+zumapro have no match data, so their mask stays 0 as before.
+
+Booted on a Pixel 8 Pro with this series (tested tree 12ca2feedf92):
+all three mailboxes probe and the AoC comes up over them with its 94
+services. Not tested: suspend, so the non-wake mask itself is
+unexercised, and a watchdog restart.
+
+Signed-off-by: Lef <me@lefteros.com>
+(cherry picked from commit e2e73e316f321544676271047d45a1b601327665)
+---
+ drivers/soc/google/aoc/mailbox-wc.c | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+
+diff --git a/drivers/soc/google/aoc/mailbox-wc.c b/drivers/soc/google/aoc/mailbox-wc.c
+index e74de0e34..a7b993f71 100644
+--- a/drivers/soc/google/aoc/mailbox-wc.c
++++ b/drivers/soc/google/aoc/mailbox-wc.c
+@@ -17,6 +17,7 @@
+ #include <linux/mailbox_controller.h>
+ #include <linux/module.h>
+ #include <linux/platform_device.h>
++#include <linux/property.h>
+ #include <linux/slab.h>
+ 
+ /* Register offsets */
+@@ -63,6 +64,11 @@ static const struct of_device_id wc_mbox_match[] = {
+ 	{
+ 		.compatible = "google,gs201-aoc-mbox",
+ 	},
++	{
++		.compatible = "google,zuma-aoc-mbox",
++		/* Google's zuma-aoc.dtsi: wc-mbox-non-wake-channels = <0xF000> */
++		.data = (void *)0xf000,
++	},
+ 	{
+ 		.compatible = "google,zumapro-aoc-mbox",
+ 	},
+@@ -337,6 +343,9 @@ static int wc_mbox_probe(struct platform_device *pdev)
+ 	prvdata->shared_registers = 8;
+ 	prvdata->mbox = mbox;
+ 
++	/* The SoC's own mask; the device tree property, if there, replaces it */
++	prvdata->non_waking_services = (uintptr_t)device_get_match_data(dev);
++
+ 	ret = of_property_read_u32(dev->of_node, DT_NON_WAKE_CHANNEL_KEY, &non_wake_mask);
+ 	if (ret == 0) {
+ 		if (prvdata->non_waking_services > 0xffff)

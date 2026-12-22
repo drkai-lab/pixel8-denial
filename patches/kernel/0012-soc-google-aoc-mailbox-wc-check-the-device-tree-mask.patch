@@ -1,0 +1,39 @@
+From afab8eaa94e973d467164afc52ed14428da95751 Mon Sep 17 00:00:00 2001
+From: Lef <me@lefteros.com>
+Date: Thu, 26 Nov 2026 07:39:38 +0200
+Subject: [PATCH 12/17] soc: google: aoc: mailbox-wc: check the device tree
+ mask, not the old one
+
+The range check on wc-mbox-non-wake-channels tested the mask already
+stored instead of the value just read, so it never fired, and a mask
+wider than the 16 channels was used anyway. Test the value read, keep
+the default mask when it is out of range, and end the message with a
+newline.
+
+Signed-off-by: Lef <me@lefteros.com>
+(cherry picked from commit fa3ae55e671521ce2fb54809f61d5847cbc952a4)
+---
+ drivers/soc/google/aoc/mailbox-wc.c | 10 +++++-----
+ 1 file changed, 5 insertions(+), 5 deletions(-)
+
+diff --git a/drivers/soc/google/aoc/mailbox-wc.c b/drivers/soc/google/aoc/mailbox-wc.c
+index a7b993f71..84dea8aac 100644
+--- a/drivers/soc/google/aoc/mailbox-wc.c
++++ b/drivers/soc/google/aoc/mailbox-wc.c
+@@ -348,11 +348,11 @@ static int wc_mbox_probe(struct platform_device *pdev)
+ 
+ 	ret = of_property_read_u32(dev->of_node, DT_NON_WAKE_CHANNEL_KEY, &non_wake_mask);
+ 	if (ret == 0) {
+-		if (prvdata->non_waking_services > 0xffff)
+-			dev_err(dev, "Invalid non-waking services mask %#10x",
+-				prvdata->non_waking_services);
+-
+-		prvdata->non_waking_services = non_wake_mask;
++		if (non_wake_mask > 0xffff)
++			dev_err(dev, "Invalid non-waking services mask %#10x, ignored\n",
++				non_wake_mask);
++		else
++			prvdata->non_waking_services = non_wake_mask;
+ 	}
+ 
+ 	mbox->num_chans = MBOX_WC_INTERRUPTS;

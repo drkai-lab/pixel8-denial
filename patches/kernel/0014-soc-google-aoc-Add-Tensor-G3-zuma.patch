@@ -1,0 +1,145 @@
+From 1ee4e0568e5bea78ae52772801109656772ce01c Mon Sep 17 00:00:00 2001
+From: Lef <me@lefteros.com>
+Date: Thu, 19 Nov 2026 09:36:18 +0200
+Subject: [PATCH 14/17] soc: google: aoc: Add Tensor G3 (zuma)
+
+Match google,zuma-aoc. The Pixel 8 Pro's AoC runs gs201's firmware
+protocol and sits at zumapro's offsets in its block (PCU 0x1400000,
+GPIO 0x1c00000, doorbell set and clear at 0x1f004 and 0x1f008, from
+Google's zuma-aoc.dtsi), but, as on gs201, Linux programs its System
+MMU and opens its S2MPU, and the chip id is read as on gs201.
+
+zuma also sets the AoC's SSMT to bypass before the firmware starts, as
+Google's zuma tree does from its ssmt_aoc range. Make that step a
+per-SoC flag instead of a CONFIG_SOC_GS101 build switch, which no
+build here sets, so only zuma does it.
+
+No zuma interface header: zuma's adds seven commands and their UUIDs
+and renumbers some enums only the ALSA driver's non-gs201 code uses,
+which this build leaves out. Built against each header, every object
+here is the same but for the UUID table, and the 8 Pro's firmware
+carries all of gs201's UUIDs, so its interface check passes.
+
+Booted on a Pixel 8 Pro with this series (tested tree 12ca2feedf92):
+the AoC loads firmware 16047897, comes online with 94 services, and
+both speakers played through its sound card with a test overlay. Not
+tested: suspend and a watchdog restart.
+
+The AoC sound card's DAIs (#193) look the AoC node up by compatible,
+so google,zuma-aoc joins gs201 and zumapro in aoc_of_ids; without it
+the AoC ALSA driver fails its init on zuma with -ENODEV.
+
+Signed-off-by: Lef <me@lefteros.com>
+(cherry picked from commit 1f13f9369fbac491c2c8d56c3784355b2c640d40)
+---
+ drivers/soc/google/Kconfig      |  2 +-
+ drivers/soc/google/aoc/aoc.c    | 20 +++++++++++++++++++-
+ drivers/soc/google/aoc/aoc.h    |  4 +++-
+ drivers/soc/google/aoc/aoc_v1.c |  7 +------
+ 4 files changed, 24 insertions(+), 9 deletions(-)
+
+diff --git a/drivers/soc/google/Kconfig b/drivers/soc/google/Kconfig
+index 5e7a0d066..5dde95a7f 100644
+--- a/drivers/soc/google/Kconfig
++++ b/drivers/soc/google/Kconfig
+@@ -75,7 +75,7 @@ config GS201_AOC
+ 	  Google's AoC core driver, ported: loads and authenticates the AoC
+ 	  firmware through the GSA, starts it, and exposes its services on the
+ 	  AoC bus. Firmware loading is triggered from sysfs (firmware), not at
+-	  probe. Supports gs201 and zumapro (Tensor G4).
++	  probe. Supports gs201, zuma (Tensor G3) and zumapro (Tensor G4).
+ 
+ config GS201_AOC_CHAR
+ 	tristate "gs201 AoC service character devices"
+diff --git a/drivers/soc/google/aoc/aoc.c b/drivers/soc/google/aoc/aoc.c
+index 366bdca83..69dee21d3 100644
+--- a/drivers/soc/google/aoc/aoc.c
++++ b/drivers/soc/google/aoc/aoc.c
+@@ -1245,6 +1245,22 @@ static const struct aoc_soc_data gs201_aoc_data = {
+ 	.pcu_db_clear = 0xd008,
+ };
+ 
++/*
++ * zuma's AoC block is laid out as zumapro's (Google's zuma-aoc.dtsi, relative
++ * to BLK_AOC at 0x17000000), but Linux programs its System MMU as on gs201,
++ * reads the chip id as on gs201, and sets its SSMT to bypass.
++ */
++static const struct aoc_soc_data zuma_aoc_data = {
++	.merge_subrevision_into_type = true,
++	.configure_ssmt = true,
++	.chipid_main_reg = 0x10,
++	.chipid_main_shift = 20,
++	.pcu_base = 0x1400000,
++	.gpio_base = 0x1c00000,
++	.pcu_db_set = 0x1f004,
++	.pcu_db_clear = 0x1f008,
++};
++
+ static const struct aoc_soc_data zumapro_aoc_data = {
+ 	.ordered_sensor_supplies = true,
+ 	.firmware_managed_mmu = true,
+@@ -1262,6 +1278,7 @@ static const struct of_device_id aoc_match[] = {
+ 		.compatible = "google,gs201-aoc",
+ 		.data = &gs201_aoc_data,
+ 	},
++	{ .compatible = "google,zuma-aoc", .data = &zuma_aoc_data },
+ 	{ .compatible = "google,zumapro-aoc", .data = &zumapro_aoc_data },
+ 	{},
+ };
+@@ -2892,7 +2909,8 @@ static int aoc_platform_probe(struct platform_device *pdev)
+ 
+ 	pm_runtime_set_suspended(dev);
+ 
+-	aoc_configure_ssmt(pdev);
++	if (prvdata->soc->configure_ssmt)
++		aoc_configure_ssmt(pdev);
+ 
+ 	if (!aoc_create_dma_buf_heaps(prvdata)) {
+ 		pr_err("Unable to create dma_buf heaps\n");
+diff --git a/drivers/soc/google/aoc/aoc.h b/drivers/soc/google/aoc/aoc.h
+index f7468bea0..004dc1d9b 100644
+--- a/drivers/soc/google/aoc/aoc.h
++++ b/drivers/soc/google/aoc/aoc.h
+@@ -95,7 +95,8 @@ typedef int (*aoc_map_handler)(u32 handle, phys_addr_t p, size_t size,
+  * What differs between Tensor generations: where the AoC's PCU and GPIO
+  * blocks sit in its address space, the chip id layout, the sensor supplies,
+  * whether Linux sets up the AoC's S2MPU and System MMU or the authenticated
+- * firmware owns its protection, and the forced-VNOM default.
++ * firmware owns its protection, whether its SSMT is set to bypass, and the
++ * forced-VNOM default.
+  */
+ struct aoc_soc_data {
+ 	bool ordered_sensor_supplies;
+@@ -103,6 +104,7 @@ struct aoc_soc_data {
+ 	bool merge_subrevision_into_type;
+ 	bool force_vnom_default;
+ 	bool zero_heaps;
++	bool configure_ssmt;
+ 	u32 chipid_main_reg;
+ 	u32 chipid_main_shift;
+ 	u32 pcu_base;
+diff --git a/drivers/soc/google/aoc/aoc_v1.c b/drivers/soc/google/aoc/aoc_v1.c
+index c3470208e..592a10b2d 100644
+--- a/drivers/soc/google/aoc/aoc_v1.c
++++ b/drivers/soc/google/aoc/aoc_v1.c
+@@ -316,7 +316,7 @@ int configure_iommu_interrupts(struct device *dev, struct device_node *iommu_nod
+ }
+ EXPORT_SYMBOL_GPL(configure_iommu_interrupts);
+ 
+-#if IS_ENABLED(CONFIG_SOC_GS101)
++/* Set every AoC stream to bypass in its SSMT ("ssmt_aoc"), on SoCs that ask for it */
+ void aoc_configure_ssmt(struct platform_device *pdev)
+ {
+ 	struct device *dev = &pdev->dev;
+@@ -340,11 +340,6 @@ void aoc_configure_ssmt(struct platform_device *pdev)
+ 
+ 	devm_iounmap(dev, ssmt_base);
+ }
+-#else
+-void aoc_configure_ssmt(struct platform_device *pdev
+-	__attribute__((unused)))
+-{}
+-#endif
+ EXPORT_SYMBOL_GPL(aoc_configure_ssmt);
+ 
+ void configure_crash_interrupts(struct aoc_prvdata *prvdata, bool enable)
