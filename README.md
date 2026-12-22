@@ -17,13 +17,14 @@ Tested on one SIM-free Pixel 8 with Denial Mobile installed on **slot b** and Gr
 - **Dual-slot safety**: GrapheneOS on slot a was left untouched and remains the way back.
 - **Daily-driver adjustments (2026-12-22 to 23)**: SekaiPop shell adapted to the 540x1200 logical size, squeekboard on-screen keyboard with a dock toggle, power tuning (180 s screen-off, brightness and CPU caps), denial upgraded to 0.7.6, a polkit rule stopping DesktopView's power button from shutting the phone down, keyboard haptics via the CS40L26A vibrator, Wi-Fi/IP location via geoclue, and a repaired voice-call audio path. Details and config examples: [docs/progress-2026-12-23.md](docs/progress-2026-12-23.md).
 - **Modem**: with backups taken first, the upstream `modem-s4-cpif` device-tree overlay was applied inside `vendor_kernel_boot_b` (slot a untouched) and the modem reached **CP ONLINE** with NV provisioning verified. No SIM was inserted, so registration, data and calls are not verified yet.
+- **Later additions (2026-12-23)**: on-demand IME for English/Japanese/Simplified/Traditional/Indonesian (fcitx5 must not run resident; see `scripts/ime/`), DesktopView fixes (workspaces off, window frames, swipe-to-close), satellite GNSS seeing GPS/BeiDou indoors (no fix yet), camera ultra-wide sensor chip ID read (`imx386` 0x0386, capture still impossible), boot messages on screen (tab-separated `console=tty0`), a second power-tuning round, and SSH over Tailscale. To reproduce the whole setup on another Pixel 8, follow [docs/reproduce.md](docs/reproduce.md).
 
 ## Known limitations
 
 - **Mobile network not verified yet**: the modem boots to CP ONLINE, but SIM registration, data, SMS, calls and VoLTE have not been tested (no SIM inserted; Japanese carrier IMS behaviour unknown, SIM PIN must be off, emergency calls unsupported). The modem also does not auto-start on boot yet.
 - **Proprietary firmware is not included**: AoC, CS35L41 speaker, CS40L26A haptics and Wi-Fi/Bluetooth firmware are Google/vendor files and are not in this repository or in the releases. Extract them yourself from your own device (see below).
-- Speaker listening test passed. Some adjustments are still in progress: whether input fields stay visible above the keyboard on denial 0.7.6, DesktopView returning to Mobile view showing a white screen, and long standby drain measurement.
-- Satellite GNSS, camera and rotation (accelerometer not visible to the OS) are not supported yet; camera and GNSS device-tree work is in progress. Suspend is not usable: s2idle resumes but breaks Wi-Fi and the display, so it stays disabled.
+- Speaker listening test passed. Some adjustments are still in progress: whether input fields stay visible above the keyboard on denial 0.7.6, DesktopView returning to Mobile view showing a white screen (denial 0.7.6 shell bug, fixed upstream, not in the packaged release), and long standby drain measurement.
+- Camera capture is not possible yet (sensor chip ID reads, but there is no zuma DCPHY variant upstream), satellite GNSS has no outdoor fix yet, and rotation does not work (accelerometer not visible to the OS). Modem and camera modules are manual-load and return to unloaded after reboot. Suspend is not usable: s2idle resumes but breaks Wi-Fi and the display, so it stays disabled.
 - Slot retries: see "Slot retries" below.
 
 ## Kernel source

@@ -1,0 +1,78 @@
+---
+outlines:
+    default: { width: 35.33, height: 46 }
+    action:  { width: 59, height: 46 }
+    altline: { width: 52.67, height: 46 }
+    wide: { width: 59, height: 46 }
+    spaceline: { width: 140, height: 46 }
+    special: { width: 44, height: 46 }
+    small: { width: 50.471, height: 30 }
+    langbar: { width: 353.3, height: 30 }
+views:
+    base:
+        - "langlabel
+          q w e r t y u i o p
+          a s d f g h j k l
+          Shift_L z x c v b n m BackSpace
+          show_numbers preferences space . Return"
+    upper:
+        - "langlabel
+          Q W E R T Y U I O P
+          A S D F G H J K L
+          Shift_L Z X C V B N M BackSpace
+          show_numbers preferences space . Return"
+    numbers:
+        - "langlabel
+          1 2 3 4 5 6 7 8 9 0
+          - / : ; ( ) $ & @ \"
+          show_symbols . , ? ! ' BackSpace
+          show_letters preferences space . Return"
+    symbols:
+        - "langlabel
+          [ ] { } # % ^ * + =
+          _ \\ | ~ < > $ & @ \"
+          show_numbers . , ? ! ' BackSpace
+          show_letters preferences space . Return"
+buttons:
+    langlabel:
+        outline: "langbar"
+        label: "日本語 · Mozc"
+        action:
+            set_view: "base"
+    Shift_L:
+        action:
+            locking:
+                lock_view: "upper"
+                unlock_view: "base"
+        outline: "altline"
+        icon: "key-shift"
+    BackSpace:
+        outline: "altline"
+        icon: "edit-clear-symbolic"
+        action: erase
+    preferences:
+        outline: "altline"
+        action: show_prefs
+        icon: "keyboard-mode-symbolic"
+    show_numbers:
+        action:
+            set_view: "numbers"
+        outline: "wide"
+        label: "123"
+    show_symbols:
+        action:
+            set_view: "symbols"
+        outline: "wide"
+        label: "*/="
+    show_letters:
+        action:
+            set_view: "base"
+        outline: "wide"
+        label: "ABC"
+    space:
+        outline: "spaceline"
+        label: "日本語"
+    Return:
+        outline: "altline"
+        icon: "key-enter"
+        keysym: "Return"

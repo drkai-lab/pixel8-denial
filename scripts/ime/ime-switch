@@ -1,0 +1,96 @@
+#!/bin/sh
+# IME switch (2026-12-23 perfect v2):
+#  US -> Japanese (Mozc) -> Simplified Chinese (Pinyin)
+#     -> Traditional Chinese (Pinyin + chttrans) -> Indonesian -> US
+# fcitx5 runs ONLY for non-US. US stops fcitx5 completely (proven squeekboard
+# path). Hardening: D-Bus auto-activation blocked, XDG autostart masked,
+# ime-watchdog kills stray fcitx5 while state=US, sync with actual IM,
+# verify switch. Keyboard display follows language via squeekboard custom
+# layouts (~/.local/share/squeekboard/keyboards/{us,jp,cn,tw,id}.yaml with
+# language label bar) + gsettings input-sources.
+export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
+export DBUS_SESSION_BUS_ADDRESS=${DBUS_SESSION_BUS_ADDRESS:-unix:path=$XDG_RUNTIME_DIR/bus}
+STATE_DIR=$HOME/.local/state/ime-switch
+STATE=$STATE_DIR/state
+CHT=$STATE_DIR/chttrans
+mkdir -p "$STATE_DIR"
+cur=$(cat "$STATE" 2>/dev/null || echo keyboard-us)
+if pgrep -x fcitx5 >/dev/null 2>&1; then
+  actual=$(timeout 3 fcitx5-remote -n 2>/dev/null)
+  case "$actual" in
+    mozc) cur=mozc ;;
+    pinyin) case "$cur" in pinyin|pinyin-tw) ;; *) cur=pinyin ;; esac ;;
+    keyboard-id) cur=keyboard-id ;;
+    keyboard-us) cur=keyboard-us ;;
+  esac
+else
+  cur=keyboard-us
+  echo off > "$CHT"
+fi
+case "$cur" in
+  keyboard-us) next=mozc ;;
+  mozc)        next=pinyin ;;
+  pinyin)      next=pinyin-tw ;;
+  pinyin-tw)   next=keyboard-id ;;
+  *)           next=keyboard-us ;;
+esac
+if [ -n "$1" ]; then
+  case "$1" in
+    mozc|pinyin|pinyin-tw|keyboard-id) next=$1 ;;
+    *) next=keyboard-us ;;
+  esac
+fi
+case "$next" in
+  mozc)        label="日本語 (Mozc)";        layout=1; code=jp; im=mozc ;;
+  pinyin)      label="简体中文 (拼音)";      layout=2; code=cn; im=pinyin ;;
+  pinyin-tw)   label="繁體中文 (拼音)";      layout=3; code=tw; im=pinyin ;;
+  keyboard-id) label="Indonesia";            layout=4; code=id; im=keyboard-id ;;
+  *)           label="English (US, IME off)"; layout=0; code=us; im=keyboard-us ;;
+esac
+if [ "$next" = keyboard-us ]; then
+  systemctl --user stop fcitx5 app-org.fcitx.Fcitx5@autostart.service 2>/dev/null
+  pkill -x fcitx5 2>/dev/null
+  i=0; while pgrep -x fcitx5 >/dev/null 2>&1 && [ $i -lt 10 ]; do sleep 0.3; i=$((i+1)); done
+  pkill -9 -x fcitx5 2>/dev/null
+  echo off > "$CHT"
+else
+  systemctl --user start fcitx5 2>/dev/null
+  i=0
+  while [ $i -lt 30 ]; do
+    timeout 2 fcitx5-remote >/dev/null 2>&1 && break
+    sleep 0.3; i=$((i+1))
+  done
+  i=0
+  while [ $i -lt 10 ]; do
+    fcitx5-remote -s "$im" 2>/dev/null
+    fcitx5-remote -o 2>/dev/null
+    sleep 0.3
+    [ "$(timeout 2 fcitx5-remote -n 2>/dev/null)" = "$im" ] && break
+    i=$((i+1))
+  done
+  # chttrans: ON only for Traditional Pinyin
+  cht=$(cat "$CHT" 2>/dev/null || echo off)
+  if [ "$next" = pinyin-tw ] && [ "$cht" != on ]; then
+    python3 "$HOME/.local/bin/ime-cht-toggle" >/dev/null 2>&1 && echo on > "$CHT"
+  elif [ "$next" != pinyin-tw ] && [ "$cht" = on ]; then
+    python3 "$HOME/.local/bin/ime-cht-toggle" >/dev/null 2>&1 && echo off > "$CHT"
+  fi
+fi
+echo "$next" > "$STATE"
+# Keyboard display follows language
+# Keep ALL sources registered so the keyboard globe/preferences key can
+# cycle languages; select the current one by index (us=0 jp=1 cn=2 tw=3 id=4).
+gsettings set org.gnome.desktop.input-sources sources "[('xkb','us'),('xkb','jp'),('xkb','cn'),('xkb','tw'),('xkb','id')]" 2>/dev/null
+gsettings set org.gnome.desktop.input-sources current "$layout" 2>/dev/null
+# squeekboard url/terminal purposes always load the "us" layout regardless of
+# input source, so mirror the selected language layout into those slots.
+for d in url terminal number; do
+  mkdir -p "$HOME/.local/share/squeekboard/keyboards/$d"
+  cp "$HOME/.local/share/squeekboard/keyboards/$code.yaml" \
+     "$HOME/.local/share/squeekboard/keyboards/$d/us.yaml" 2>/dev/null
+done
+busctl --user call sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 SetVisible b false 2>/dev/null
+sleep 0.3
+busctl --user call sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 SetVisible b true 2>/dev/null
+command -v notify-send >/dev/null && notify-send -t 2500 "IME" "$label" 2>/dev/null
+echo "$next"
